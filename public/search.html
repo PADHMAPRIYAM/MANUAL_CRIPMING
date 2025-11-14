@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Search App</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <h1>Search Applicator</h1>
+
+  <div class="button-row">
+    <div class="btn-group">
+      <button onclick="loadOptions('appName','appName')">AppName</button>
+      <div id="appName-options"></div>
+    </div>
+    <div class="btn-group">
+      <button onclick="loadOptions('appNo','appNo')">AppNo</button>
+      <div id="appNo-options"></div>
+    </div>
+    <div class="btn-group">
+      <button onclick="loadOptions('size1','size1')">Size1</button>
+      <div id="size1-options"></div>
+    </div>
+    <div class="btn-group">
+      <button onclick="loadOptions('size2','size2')">Size2</button>
+      <div id="size2-options"></div>
+    </div>
+    <div class="btn-group">
+      <button onclick="loadOptions('type1','type1')">Type1</button>
+      <div id="type1-options"></div>
+    </div>
+    <div class="btn-group">
+      <button onclick="loadOptions('type2','type2')">Type2</button>
+      <div id="type2-options"></div>
+    </div>
+    <div class="btn-group">
+      <button onclick="loadOptions('ch','ch')">C/H</button>
+      <div id="ch-options"></div>
+    </div>
+    <div class="btn-group">
+      <button onclick="loadOptions('vh','vh')">V/H</button>
+      <div id="vh-options"></div>
+    </div>
+  </div>
+
+  <div class="buttons">
+    <button onclick="searchApps()">SEARCH</button>
+    <button onclick="exitPage()">EXIT</button>
+  </div>
+
+  <table id="resultTable">
+    <thead>
+      <tr>
+        <th>AppName</th>
+        <th>AppNo</th>
+        <th>Size1</th>
+        <th>Size2</th>
+        <th>Type1</th>
+        <th>Type2</th>
+        <th>C/H</th>
+        <th>V/H</th>
+      </tr>
+    </thead>
+    <tbody id="resultBody"></tbody>
+  </table>
+
+  <script>
+    // Load options dynamically
+    async function loadOptions(type, inputId) {
+      const res = await fetch(`/get-options?type=${type}`);
+      const data = await res.json();
+      const container = document.getElementById(`${type}-options`);
+      container.innerHTML = "";
+
+      if (data.length > 0) {
+        const select = document.createElement("select");
+        const defaultOpt = document.createElement("option");
+        defaultOpt.textContent = ` Select ${type.toUpperCase()} `;
+        defaultOpt.value = "";
+        select.appendChild(defaultOpt);
+
+        const uniqueData = [...new Set(data)];
+        uniqueData.forEach(item => {
+          const opt = document.createElement("option");
+          opt.value = item;
+          opt.textContent = item;
+          select.appendChild(opt);
+        });
+
+        // 🔹 When selecting an App No
+        if (type === "appName") {
+          select.onchange = () => {
+            const selectedAppName = select.value;
+
+            if (!selectedAppName) {
+              sessionStorage.removeItem("selectedAppName");
+              clearDependentDropdowns();
+              document.getElementById("resultTable").style.display = "none";
+              return;
+            }
+            sessionStorage.setItem("selectedAppName", selectedAppName);
+          };
+        }
+
+        container.appendChild(select);
+      } else {
+        container.textContent = "No data";
+      }
+    }
+
+
+    // Clear dependent dropdowns
+    function clearDependentDropdowns() {
+      ["appNo", "size1", "size2", "type1", "type2", "ch", "vh"].forEach(id => {
+        const el = document.getElementById(`${id}-options`);
+        el.innerHTML = "";
+      });
+    }
+
+    // Populate dependent dropdowns based on App Name
+    function populateDependentDropdowns(data) {
+      const columns = ["appNo", "size1", "size2", "type1", "type2", "ch", "vh"];
+      columns.forEach(col => {
+        const uniqueValues = [...new Set(data.map(d => d[col]))];
+        const container = document.getElementById(`${col}-options`);
+        container.innerHTML = "";
+
+        const select = document.createElement("select");
+        const defaultOpt = document.createElement("option");
+        defaultOpt.textContent = ` Select ${col.toUpperCase()} `;
+        defaultOpt.value = "";
+        select.appendChild(defaultOpt);
+
+        uniqueValues.forEach(val => {
+          const opt = document.createElement("option");
+          opt.value = val;
+          opt.textContent = val;
+          select.appendChild(opt);
+        });
+
+        select.onchange = () => {
+          document.getElementById(col).value = select.value;
+        };
+
+        container.appendChild(select);
+      });
+    }
+
+    // Render the table data
+    function renderTable(data) {
+      const table = document.getElementById("resultTable");
+      const tbody = document.getElementById("resultBody");
+      tbody.innerHTML = "";
+
+      data.forEach(row => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${row.appName}</td>
+          <td> ${row.appNo}</td>
+          <td>${row.size1}</td>
+          <td>${row.size2}</td>
+          <td>${row.type1}</td>
+          <td>${row.type2}</td>
+          <td>${row.ch}</td>
+          <td>${row.vh}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      table.style.display = "table";
+    }
+    // Show all data when SEARCH clicked
+    async function searchApps() {
+      const selectedAppName = sessionStorage.getItem("selectedAppName");
+      if (selectedAppName) {
+        // Fetch details of that specific App Name
+        const response = await fetch(`/getAppDetailsByName?appName=${encodeURIComponent(selectedAppName)}`);
+        const details = await response.json();
+        if (Array.isArray(details) && details.length > 0) {
+          populateDependentDropdowns(details);
+          renderTable(details);
+        } else {
+          alert("No records found for the selected App Name");
+          document.getElementById("resultTable").style.display = "none";
+        }
+      } else {
+        // If no App No selected, show all data
+        alert("Please select an App Name before searching.");
+        document.getElementById("resultTable").style.display = "none";
+      }
+    }
+
+    // Working EXIT button
+    function exitPage() {
+      window.close(); // works when opened from script or another page
+      if (!window.closed) {
+        window.location.href = "single_dashboard.html"; // fallback redirect if direct close fails
+      }
+    }
+    // Load AppNo and AppName options initially
+    window.onload = () => {
+      loadOptions("appName", "appName");
+      loadOptions("appNo", "appNo");
+    };
+  </script>
+</body>
+
+</html>

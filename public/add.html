@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add / Delete App</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<form id="addForm">
+
+  <body>
+    <h2>Applicator Master</h2>
+    <label>Unit:</label>
+    <input type="text" id="unit" name="unit" required><br>
+
+    <label>App Name:</label>
+    <input type="text" id="appName" name="appName" required><br>
+
+    <label>App No:</label>
+    <input type="text" id="appNo" name="appNo" required><br>
+
+    <label>Size 1:</label>
+    <input type="number" id="size1" name="size1" step="0.01" required><br>
+
+    <label>Size 2:</label>
+    <input type="number" id="size2" name="size2" step="0.01" required><br>
+
+    <label>Type 1:</label>
+    <input type="text" id="type1" name="type1" required><br>
+
+    <label>Type 2:</label>
+    <input type="text" id="type2" name="type2" required><br>
+
+    <label>CH:</label>
+    <input type="number" step="0.001" id="ch" name="ch" required><br>
+
+    <label>VH:</label>
+    <input type="number" step="0.001" id="vh" name="vh" required><br>
+
+    <label>SPC</label>
+    <Select id=spc required>
+      <option value="SPC">SPC</option>
+      <option value="NA">NA</option>
+    </Select><br>
+    <button type="submit">Add App</button>
+</form>
+<!-- Delete Form -->
+<h2 id="deleteTitle">Delete App</h2>
+<form id="deleteForm">
+  <label>App Name: </label>
+  <input type="text" id="deleteAppName" required><br>
+  <label>App No: </label>
+  <input type="text" id="deleteAppNo" required><br>
+  <button type="submit">Delete App</button>
+</form>
+<button type="button" onclick="exitPage()">EXIT</button>
+
+<script>
+  const role = localStorage.getItem("role");
+
+  switch (role) {
+    case "admin":
+      // All visible
+      break;
+
+    case "supervisor":
+      // document.getElementById("applicatorBtn").style.display = "none";
+      break;
+    default:
+      document.getElementById("deleteForm").style.display = "none";
+      document.getElementById("deleteTitle").style.display = "none";
+  }
+  // Add App
+  document.getElementById("addForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+
+    const data = {
+      unit: document.getElementById("unit").value,
+      appName: document.getElementById("appName").value,
+      appNo: document.getElementById("appNo").value,
+      size1: document.getElementById("size1").value,
+      size2: document.getElementById("size2").value,
+      type1: document.getElementById("type1").value,
+      type2: document.getElementById("type2").value,
+      ch: document.getElementById("ch").value,
+      vh: document.getElementById("vh").value,
+      spc: document.getElementById("spc").value
+    };
+
+    fetch("http://localhost:7000/add", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    })
+      .then(res => res.text())
+      .then(msg => alert(msg))   // 🔔 Alert will show confirmation
+      .catch(err => console.error(err));
+    document.getElementById("addForm").reset();
+
+  });
+
+  // Delete App
+  document.getElementById("deleteForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    const appName = document.getElementById("deleteAppName").value;
+    const appNo = document.getElementById("deleteAppNo").value;
+    fetch(`http://localhost:7000/deleteApp/${encodeURIComponent(appName)}/${encodeURIComponent(appNo)}`, {
+      method: "DELETE"
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) {
+          alert("Applicator deleted successfully!");
+        } else {
+          alert("Failed to delete applicator: " + data.error);
+        }
+        document.getElementById("deleteForm").reset();
+      });
+  });
+
+  // Working Exit
+  function exitPage() {
+    window.close();
+    if (!window.closed) {
+      window.location.href = "single_dashboard.html"; // fallback
+    }
+  }
+</script>
+</body>
+
+</html>

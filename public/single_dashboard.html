@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    button {
+      margin: 10px;
+      padding: 10px;
+      font-size: 16px;
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Dashboard</h1>
+  <h3 id="welcomeText"></h3>
+  <div id="buttonContainer">
+    <button id="applicatorBtn" onclick="location.href='add.html'">➕ Applicator Master</button>
+    <button id="searchBtn" onclick="location.href='search.html'">🔍 Search Applicator</button>
+    <button id="observationBtn" onclick="location.href='observation.html'">📝 Observation Master</button>
+    <button id="reportBtn" onclick="location.href='report.html'">📊 Observation Report</button>
+  </div>
+  <button onclick="logout()">🚪 Logout</button>
+
+  <script>
+
+    window.onload = function () {
+      const role = localStorage.getItem("role");
+      const username = localStorage.getItem("username");
+
+      document.getElementById("welcomeText").innerText = `Welcome, ${username} (${role})`;
+
+      switch (role) {
+        case "admin":
+          // All visible
+          break;
+
+        case "supervisor":
+          break;
+
+        case "operator":
+
+          break;
+
+        default:
+          alert("Unauthorized access!");
+          window.location.href = "index.html";
+      }
+    };
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = "index.html";
+    }
+  </script>
+</body>
+
+</html>

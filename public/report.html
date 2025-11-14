@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Observation Report</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <h2>Observation Report</h2>
+
+  <!-- Export Buttons -->
+  <div class="buttons">
+    <button onclick="downloadExcel()">Download Excel</button>
+    <button type="button" onclick="exitPage()">EXIT</button>
+  </div>
+
+  <!-- Table to display data -->
+  <table id="report-table">
+    <thead>
+      <tr>
+        <th>App Name</th>
+        <th>App No</th>
+        <th>Size 1</th>
+        <th>Size 2</th>
+        <th>Type 1</th>
+        <th>Type 2</th>
+        <th>C/H</th>
+        <th>V/H</th>
+      </tr>
+    </thead>
+    <tbody id="report-body"></tbody>
+  </table>
+
+  <!-- Line Graph -->
+  <h3>Graph: C/H vs V/H</h3>
+  <canvas id="observationChart"></canvas>
+
+  <!-- Import libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+    let chartInstance;
+
+    // Load saved observations from DB
+    async function loadReport() {
+      const res = await fetch("/observations");
+      const data = await res.json();
+
+      const tableBody = document.getElementById("report-body");
+      tableBody.innerHTML = "";
+
+      const appName = [];
+      const chValues = [];
+      const vhValues = [];
+
+      data.forEach(row => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${row.appName}</td>
+          <td>${row.appNo}</td>
+          <td>${row.size1}</td>
+          <td>${row.size2}</td>
+          <td>${row.type1}</td>
+          <td>${row.type2}</td>
+          <td>${row.chMic}</td>
+          <td>${row.vhMic}</td>
+        `;
+        tableBody.appendChild(tr);
+
+        appName.push(row.appName || "Unknown");
+        chValues.push(Number(row.chMic));
+        vhValues.push(Number(row.vhMic));
+      });
+
+      drawChart(appName, chValues, vhValues);
+    }
+    // Draw Line Chart for C/H and V/H
+    function drawChart(labels, chData, vhData) {
+      const ctx = document.getElementById("observationChart").getContext("2d");
+
+      if (chartInstance) {
+        chartInstance.destroy(); // Clear existing chart before drawing a new one
+      }
+      chartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: "C/H Values",
+              data: chData,
+              borderColor: "blue",
+              borderWidth: 4,
+              tension: 0.3,
+              fill: false
+            },
+            {
+              label: "V/H Values",
+              data: vhData,
+              borderColor: "red",
+              borderWidth: 4,
+              tension: 0.3,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: "top" },
+            title: {
+              display: true,
+              text: "C/H vs V/H Line Chart"
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              title: { display: true, text: "Value" }
+            },
+            x: {
+              title: { display: true, text: "App Names" }
+            }
+          }
+        }
+      });
+    }
+
+    // Export table to Excel
+    function downloadExcel() {
+      const table = document.getElementById("report-table");
+      const wb = XLSX.utils.table_to_book(table, { sheet: "Report" });
+      XLSX.writeFile(wb, "Observation_Report.xlsx");
+    }
+
+    // Working Exit
+    function exitPage() {
+      window.close();
+      if (!window.closed) {
+        window.location.href = "single_dashboard.html"; // fallback
+      }
+    }
+
+    // Load data on page open
+    window.onload = loadReport;
+  </script>
+</body>
+
+</html>

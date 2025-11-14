@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Observation</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+
+<body>
+  <h2>Observation Master</h2>
+
+  <!-- Top Buttons -->
+  <div class="button-row">
+    <div class="btn-group">
+      <button onclick="loadOptions('appName','appName')">AppName</button>
+      <div id="appName-options"></div>
+    </div>
+    <div class="btn-group">
+      <button onclick="loadOptions('appNo','appNo')">AppNo</button>
+      <div id="appNo-options"></div>
+    </div>
+    <div class="btn-group">
+      <button onclick="loadOptions('size1','size1')">Size1</button>
+      <div id="size1-options"></div>
+    </div>
+    <div class="btn-group">
+      <button onclick="loadOptions('size2','size2')">Size2</button>
+      <div id="size2-options"></div>
+    </div>
+    <div class="btn-group">
+      <button onclick="loadOptions('type1','type1')">Type1</button>
+      <div id="type1-options"></div>
+    </div>
+    <div class="btn-group">
+      <button onclick="loadOptions('type2','type2')">Type2</button>
+      <div id="type2-options"></div>
+    </div>
+    <div class="btn-group">
+      <button onclick="loadOptions('ch','ch')">C/H</button>
+      <div id="ch-options"></div>
+    </div>
+    <div class="btn-group">
+      <button onclick="loadOptions('vh','vh')">V/H</button>
+      <div id="vh-options"></div>
+    </div>
+  </div>
+
+  <!-- Form -->
+  <form id="observationForm">
+    <div class="form-container">
+      <div>
+        <div class="form-group">
+          <label>AppName :</label>
+          <input type="text" id="appName" name="appName" readonly required>
+        </div>
+        <div class="form-group">
+          <label>Size 1 :</label>
+          <input type="number" id="size1" name="size1" readonly required>
+        </div>
+        <div class="form-group">
+          <label>Type 1 :</label>
+          <input type="text" id="type1" name="type1" readonly required>
+        </div>
+        <div class="form-group">
+          <label>CH_STD :</label>
+          <input type="text" id="ch" name="ch" step="0.001" readonly required>
+        </div>
+        <div class="form-group">
+          <label>cH_ACT :</label>
+          <input type="number" id="chMic" name="chMic" step="0.001" required>
+        </div>
+      </div>
+
+      <div>
+        <div class="form-group">
+          <label>AppNo :</label>
+          <input type="text" id="appNo" name="appNo" readonly required>
+        </div>
+        <div class="form-group">
+          <label>Size 2 :</label>
+          <input type="number" id="size2" name="size2" readonly required>
+        </div>
+        <div class="form-group">
+          <label>Type 2 :</label>
+          <input type="text" id="type2" name="type2" readonly required>
+        </div>
+        <div class="form-group">
+          <label>VH_STD :</label>
+          <input type="text" id="vh" name="vh" readonly step="0.001" required>
+        </div>
+        <div class="form-group">
+          <label>VH_ACT :</label>
+          <input type="number" id="vhMic" name="vhMic" step="0.001" required>
+        </div>
+      </div>
+    </div>
+
+    <div class="buttons">
+      <button id="buttonSubmit" type="submit">SAVE</button>
+      <button type="button" onclick="clearForm()">CLEAR</button>
+      <button type="button" onclick="exitPage()">EXIT</button>
+    </div>
+  </form>
+  <script>
+    // GLOBAL storage for details fetched by appName
+
+    // -------------------- Load Options --------------------
+    async function loadOptions(type) {
+      try {
+        const res = await fetch(`/get-options?type=${encodeURIComponent(type)}`);
+        if (!res.ok) throw new Error('Failed to fetch options');
+        const data = await res.json();
+        const container = document.getElementById(`${type}-options`);
+        container.innerHTML = "";
+
+        if (!Array.isArray(data) || data.length === 0) {
+          container.textContent = "No data";
+          return;
+        }
+
+        const select = document.createElement("select");
+        const defaultOpt = document.createElement("option");
+        defaultOpt.textContent = ` Select ${type.toUpperCase()} `;
+        defaultOpt.value = "";
+        select.appendChild(defaultOpt);
+
+        const uniqueData = [...new Set(data)];
+        uniqueData.forEach(item => {
+          const opt = document.createElement("option");
+          opt.value = item;
+          opt.textContent = item;
+          select.appendChild(opt);
+        });
+
+        // When selecting an App Name, fetch details and populate dependent selects
+        if (type === "appName") {
+          select.onchange = async () => {
+            const selectedAppName = select.value;
+            document.getElementById("appName").value = selectedAppName;
+            // clear any previously filled dependent values
+            ["appNo", "size1", "size2", "type1", "type2", "ch", "vh"].forEach(id => {
+              const el = document.getElementById(id);
+              if (el) el.value = "";
+            });
+
+            if (!selectedAppName) return;
+
+            try {
+              const response = await fetch(`/getAppDetailsByName?appName=${encodeURIComponent(selectedAppName)}`);
+              if (!response.ok) throw new Error('Failed to fetch app details');
+              const details = await response.json();
+              if (Array.isArray(details) && details.length > 0) {
+                appDetailsData = details; // store for later
+                populateDependentDropdowns(details);
+              } else {
+                appDetailsData = [];
+              }
+            } catch (err) {
+              console.error('Error fetching details:', err);
+            }
+          };
+        } else {
+          // For other types, when clicked from the top row you can select a value and put into its input
+          select.onchange = () => {
+            document.getElementById(type).value = select.value;
+          };
+        }
+
+        container.appendChild(select);
+      } catch (err) {
+        console.error("loadOptions error:", err);
+        const container = document.getElementById(`${type}-options`);
+        if (container) container.textContent = "Error loading options";
+      }
+    }
+
+    // -------------------- Populate Dependent Dropdowns --------------------
+    function populateDependentDropdowns(data) {
+      const columns = ["appName", "appNo", "size1", "size2", "type1", "type2", "ch", "vh"];
+      columns.forEach(col => {
+        const uniqueValues = [...new Set(data.map(d => d[col]))];
+        const container = document.getElementById(`${col}-options`);
+        if (!container) return;
+        container.innerHTML = "";
+
+        const select = document.createElement("select");
+        const defaultOpt = document.createElement("option");
+        defaultOpt.textContent = ` Select ${col.toUpperCase()} `;
+        defaultOpt.value = "";
+        select.appendChild(defaultOpt);
+
+        uniqueValues.forEach(val => {
+          const opt = document.createElement("option");
+          opt.value = val;
+          opt.textContent = val;
+          select.appendChild(opt);
+        });
+
+        select.onchange = () => {
+          document.getElementById(col).value = select.value;
+
+          // When appNo changes, autofill other fields using the stored details
+          if (col === "appNo") {
+            const selectedAppName = document.getElementById("appName").value;
+            const selectedAppNo = select.value;
+            if (!selectedAppName || !selectedAppNo) return;
+
+            const match = appDetailsData.find(
+              item => item.appName === selectedAppName && item.appNo === selectedAppNo
+            );
+
+            if (match) {
+              ["size1", "size2", "type1", "type2", "ch", "vh"].forEach(key => {
+                const input = document.getElementById(key);
+                if (input) input.value = match[key] ?? "";
+              });
+            }
+          }
+        };
+
+        container.appendChild(select);
+      });
+    }
+
+    // ✅ Main logic starts here
+    document.addEventListener("DOMContentLoaded", function () {
+      const form = document.getElementById("observationForm");
+
+      const button = document.getElementById("buttonSubmit");
+
+      const chInput = document.getElementById("ch");
+      const vhInput = document.getElementById("vh");
+      const chMicInput = document.getElementById("chMic");
+      const vhMicInput = document.getElementById("vhMic");
+
+      function validateInput(input, value, min, max) {
+        if (isNaN(value) || input.value === "") {
+          input.style.backgroundColor = "";
+          input.dataset.valid = "false"; // store state
+          return false;
+        }
+
+        if (value >= min && value <= max) {
+          input.style.backgroundColor = "green";
+          input.dataset.valid = "true";
+          return true;
+        } else {
+          input.style.backgroundColor = "red";
+          input.dataset.valid = "false";
+          // Ensures focus is reapplied ONLY if user tries to move away
+          setTimeout(() => {
+            if (document.activeElement !== input) {
+              input.focus();
+            }
+          }, 0);
+          return false;
+        }
+      }
+
+      function recalcAndValidate() {
+        const ch = parseFloat(chInput.value) || 0;
+        const vh = parseFloat(vhInput.value) || 0;
+
+        const chMicInput = document.getElementById("chMic");
+        const vhMicInput = document.getElementById("vhMic");
+
+        const chMin = ch - 0.050;
+        const chMax = ch + 0.050;
+        const vhMin = vh - 0.100;
+        const vhMax = vh + 0.100;
+
+        const chMic = parseFloat(chMicInput.value);
+        const vhMic = parseFloat(vhMicInput.value);
+
+        const chValid = validateInput(chMicInput, chMic, chMin, chMax);
+        const vhValid = validateInput(vhMicInput, vhMic, vhMin, vhMax);
+
+        // Return validation status
+        return chValid && vhValid;
+      }
+
+
+
+      // 🔄 Also revalidate if CH_STD or VH_STD change
+      chInput.addEventListener("input", recalcAndValidate);
+      vhInput.addEventListener("input", recalcAndValidate);
+
+      // 🟩 Control cursor movement logic
+      chMicInput.addEventListener("input", () => {
+        const chValid = recalcAndValidate();
+
+        // ✅ Automatically move to VH_ACT only when CH_ACT is valid (green)
+        if (chValid && document.activeElement === chMicInput) {
+          vhMicInput.focus();
+        }
+      });
+
+      vhMicInput.addEventListener("focus", (e) => {
+        // ⛔ Prevent focusing VH_ACT if CH_ACT is invalid (red)
+        const chValid = chMicInput.dataset.valid === "true";
+        if (!chValid) {
+          e.preventDefault();
+          chMicInput.focus();
+          chMicInput.select();
+        }
+      });
+
+      // 🟩 Control cursor movement logic
+      vhMicInput.addEventListener("input", () => {
+        const vhValid = recalcAndValidate();
+
+      });
+
+
+      document.addEventListener("submit", (e) => {
+        const vhValid = vhMicInput.dataset.valid === "true";
+
+        if (!vhValid) {
+          e.preventDefault();
+          vhMicInput.focus();
+          vhMicInput.select();
+        }
+      })
+
+
+      form.addEventListener("submit", async function (e) {
+        e.preventDefault();
+
+        const formData = {
+          appName: document.getElementById("appName").value,
+          appNo: document.getElementById("appNo").value,
+          size1: document.getElementById("size1").value,
+          size2: document.getElementById("size2").value,
+          type1: document.getElementById("type1").value,
+          type2: document.getElementById("type2").value,
+          ch: parseFloat(chInput.value),
+          vh: parseFloat(vhInput.value),
+          chMic: parseFloat(chMicInput.value),
+          vhMic: parseFloat(vhMicInput.value)
+        };
+        const isValid = recalcAndValidate();
+
+        if (!isValid) {
+          return;
+        }
+
+        const res = await fetch("/addObservation", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(formData)
+        });
+
+        if (res.ok) {
+          buttonSubmit.disabled = false;
+          alert("✅ Observation saved successfully!");
+          form.reset();
+          chMicInput.style.backgroundColor = "";
+          vhMicInput.style.backgroundColor = "";
+        } else {
+          alert("❌ Error saving observation.");
+        }
+      });
+    });
+
+
+    // -------------------- Helpers --------------------
+    function clearForm() {
+      document.querySelectorAll("#observationForm input").forEach(i => i.value = "");
+      document.querySelectorAll("#observationForm input").forEach(i => i.style.borderColor = "");
+    }
+
+    function exitPage() {
+      window.close();
+      if (!window.closed) window.location.href = "single_dashboard.html";
+    }
+
+    window.onload = () => {
+      loadOptions("appName");
+      loadOptions("appNo"); // optional: appNo should usually be populated when appName chosen
+    };
+  </script>
+</body>
+
+</html>

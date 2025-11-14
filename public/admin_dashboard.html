@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MANUAL CRIMPING</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <h1>MANUAL CRIMPING</h1>
+  <h2>ADMIN DASHBOARD</h2>
+
+  <div class="button-container">
+    <button onclick="location.href='single_dashboard.html'">Dashboard</button>
+    <button id="openAddModalBtn">➕ Add User</button>
+    <button id="openDeleteModalBtn">🗑️ Delete User</button> <!-- ✅ Added delete button -->
+  </div>
+
+  <!-- 🔹 Add User Modal -->
+  <div id="addUserModal" class="modal">
+    <div class="modal-content">
+      <span class="close-btn" id="closeAdd">&times;</span>
+      <h3>Add New User</h3>
+      <form id="addUserForm">
+        <label>Role:</label>
+        <select id="role" required>
+          <option value="admin">Admin</option>
+          <option value="supervisor">Supervisor</option>
+          <option value="operator">operator</option>
+        </select><br>
+        <label>User ID:</label>
+        <input type="text" id="userid" required><br>
+
+        <label>User Name:</label>
+        <input type="text" id="name" autocomplete="username" required><br>
+
+        <label>Password:</label>
+        <input type="password" id="password" autocomplete="current-password" required><br>
+
+        <div class="privilege-box" id="Privilege" required>
+          <h4>Assign Privileges</h4>
+          <label><input type="checkbox" class="privilege" value="Applicator Master"> Applicator_Master</label>
+          <label><input type="checkbox" class="privilege" value="Delete Applicator"> Delete_Applicator</label>
+          <label><input type="checkbox" class="privilege" value="Search Applicator" required> Search_Applicator</label>
+          <label><input type="checkbox" class="privilege" value="Observation Master" required> Observation_Master</label>
+          <label><input type="checkbox" class="privilege" value="Observation Report" required> Observation_Report</label>
+        </div>
+        <button type="submit" id="submitAddUser">Add User</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 🔹 Delete User Modal -->
+  <div id="deleteUserModal" class="modal">
+    <div class="modal-content">
+      <span class="close-btn" id="closeDelete">&times;</span>
+      <h3>Delete User</h3>
+      <form id="deleteUserForm">
+        <label>User ID:</label>
+        <input type="text" id="deleteUserId" required>
+        <button type="submit" id="submitDeleteUser">Delete User</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 🔹 User Table -->
+  <table id="resultTable">
+    <thead>
+      <tr>
+        <th>Role</th>
+        <th>User ID</th>
+        <th>User Name</th>
+        <th>Password</th>
+        <th>Privileges</th>
+      </tr>
+    </thead>
+    <tbody id="resultBody"></tbody>
+  </table>
+
+  <script>
+    // ----- MODAL CONTROL -----
+    const addModal = document.getElementById("addUserModal");
+    const deleteModal = document.getElementById("deleteUserModal");
+
+    document.getElementById("openAddModalBtn").onclick = () => addModal.style.display = "flex";
+    document.getElementById("openDeleteModalBtn").onclick = () => deleteModal.style.display = "flex";
+
+    document.getElementById("closeAdd").onclick = () => addModal.style.display = "none";
+    document.getElementById("closeDelete").onclick = () => deleteModal.style.display = "none";
+
+    window.onclick = (e) => {
+      if (e.target === addModal) addModal.style.display = "none";
+      if (e.target === deleteModal) deleteModal.style.display = "none";
+    };
+
+    // ----- ADD USER -----
+    document.getElementById("addUserForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const privilege = Array.from(document.querySelectorAll(".privilege:checked")).map(cb => cb.value);
+
+      const dataUser = {
+        role: document.getElementById("role").value,
+        id: document.getElementById("userid").value,
+        name: document.getElementById("name").value,
+        password: document.getElementById("password").value,
+        privilege: privilege
+      };
+
+      try {
+        const res = await fetch("http://localhost:7000/addUser", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(dataUser)
+        });
+        const msg = await res.text();
+        alert(msg);
+        addModal.style.display = "none";
+        document.getElementById("addUserForm").reset();
+        loadReport();
+      } catch (err) {
+        console.error(err);
+        alert("Error adding user");
+      }
+    });
+
+    // ----- DELETE USER -----
+    document.getElementById("deleteUserForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const userId = document.getElementById("deleteUserId").value.trim();
+
+      try {
+        const res = await fetch(`http://localhost:7000/deleteUser/${encodeURIComponent(userId)}`, {
+          method: "DELETE"
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert("User deleted successfully!");
+          deleteModal.style.display = "none";
+          document.getElementById("deleteUserForm").reset();
+          loadReport();
+        } else {
+          alert("Failed to delete user: " + data.error);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    });
+
+    // ----- LOAD USERS INTO TABLE -----
+    async function loadReport() {
+      try {
+        const res = await fetch("http://localhost:7000/user");
+        const data = await res.json();
+        const tbody = document.getElementById("resultBody");
+        tbody.innerHTML = "";
+        data.forEach(row => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${row.role}</td>
+            <td>${row.id}</td>
+            <td>${row.name}</td>
+            <td>${row.password}</td>
+            <td>${row.privilege}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        console.error("Error loading users:", err);
+      }
+    }
+
+    window.onload = loadReport;
+  </script>
+</body>
+
+</html>
